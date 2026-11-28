@@ -935,6 +935,8 @@ static u16 tcp_csum(u32 sip, u32 dip, const u8 *seg, u32 len)
     return (u16)~sum;
 }
 
+static u32 tcp_rcv_nxt;
+
 static void tcp_send(u8 flags, const u8 *data, u32 len)
 {
     u8 *f = tcp_frame;
@@ -991,6 +993,7 @@ static int tcp_poll(void)
 
     if ((flags & 0x12) == 0x12) {
         tcp_sack = seq + 1;
+        tcp_rcv_nxt = seq + 1;
         tcp_sseq = ack;
         tcp_state = 2;
         tcp_send(0x10, 0, 0);
@@ -1027,6 +1030,7 @@ static int tcp_connect(u32 ip, u16 port)
     tcp_sseq = 0x11223344;
     tcp_sack = 0;
     tcp_state = 1;
+    tcp_rcv_nxt = 0;
     http_len = 0;
 
     tcp_send(0x02, 0, 0);
@@ -3816,7 +3820,7 @@ static void menu_activate(int idx)
         break;
     case 6:
         app_focus = 0;
-        ui_add("Newlyago OS 4.5.3 (x86-64, long mode)");
+        ui_add("Newlyago OS 4.5.5 (x86-64, long mode)");
         ui_add("kernel: paging, ring3, 100 Hz preemptive scheduling");
         ui_add("apps: console, browser, notes, minesweeper");
         ui_add("net: RTL8139, ARP, ICMP, TCP, HTTP, DNS");
@@ -3832,7 +3836,7 @@ static void menu_activate(int idx)
 static void ui_shell(void)
 {
     ui_reset();
-    ui_add("Newlyago 4.5.3 - desktop");
+    ui_add("Newlyago 4.5.5 - desktop");
     ui_add("bottom bar: Start | Console Browser Notes Mines Player");
     ui_add("desktop icons: Notes, Shell, Mines, Player  (click to open)");
     ui_add("console: manual | clear | run | <address> | <words>");
@@ -4398,7 +4402,7 @@ __attribute__((section(".text.kmain"))) void kmain(void)
 
     kputs("\n");
     kputs("==============================================\n");
-    kputs("  Newlyago OS 4.5.3 (x86-64, long mode)\n");
+    kputs("  Newlyago OS 4.5.5 (x86-64, long mode)\n");
     kputs("  64-bit kernel rewrite - M6 mouse + keyboard + userland\n");
     kputs("==============================================\n");
 
