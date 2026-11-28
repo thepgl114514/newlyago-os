@@ -151,7 +151,7 @@ remaining:  dw 0
 destseg:    dw 0
 counter:    dw 0
 
-msg_banner: db 13,10,"Newlyago 4.5.3 (x86-64 kernel)",13,10
+msg_banner: db 13,10,"Newlyago 4.5.5 (x86-64 kernel)",13,10
             db "[1] Start system   [2] Install   auto:1",13,10,0
 msg_load:   db "Loading 64-bit kernel...",13,10,0
 msg_inst:   db "Installer...",13,10,0
