@@ -1,0 +1,13 @@
+build/
+*/build/
+*.o
+*.elf
+*.bin
+*.log
+__pycache__/
+*.pyc
+screen.png
+.vs/
+
+hdd.img
+newlyago-hdd.img
