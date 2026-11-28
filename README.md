@@ -210,6 +210,11 @@ Shell 的**实现代码**在 `system/src64/kernel64.c` 里（`ui_exec` / `ui_she
 
 ## 快速开始
 
+```bash
+git clone https://github.com/thepgl114514/newlyago-os.git
+cd newlyago-os
+```
+
 ### 方式一：QEMU（推荐，零风险）
 
 ```powershell
