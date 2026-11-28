@@ -9,7 +9,7 @@
 x86 / x86-64 · 双内核线 · 全部源码开源 · 欢迎社区共建
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-4.5.3-0078d4.svg)](#版本)
+[![Version](https://img.shields.io/badge/version-4.5.5-0078d4.svg)](#版本)
 [![Kernel](https://img.shields.io/badge/kernel-x86--64%20long%20mode-orange.svg)](#技术栈)
 [![AI](https://img.shields.io/badge/AI-assisted-8a2be2.svg)](#关于-ai-参与)
 
@@ -95,6 +95,12 @@ Newlyago OS 是一个**从零开始**的操作系统：
 
 > 当前限制：大文件的 HTTP 传输会中断（内核 TCP 没有重传与窗口协商），
 > 详见"已知限制"。
+
+> **实测结论（4.5.5）**：浏览器能完整取回单段响应（如 694 字节的测试页，
+> 状态行显示 `HTTP 200 body 694 B`）；超过一个 MSS 的响应会在首段之后停滞，
+> 因此播放器目前只能显示极小的 BMP。根因已定位在接收方向（ACK 未被接受或
+> RX 环回绕处理），不是播放器逻辑。修复计划见 `docs/ROADMAP-4X.md`。
+
 
 ### 记事本
 
