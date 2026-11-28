@@ -22,7 +22,7 @@ ZIG = os.path.join(BASE, "tools", "zig", "zig.exe")
 
 KERNEL_SECTORS = 400
 STUB_PAD = 0x1000
-VERSION = "4.4.0"
+VERSION = "4.5.3"
 
 
 def run(cmd):
@@ -77,7 +77,7 @@ def build_ramdisk(tc):
 
     data = open(elf, "rb").read()
     elf_bytes = data
-    readme = (b"Newlyago 4.4.0 ramdisk\r\n"
+    readme = (b"Newlyago 4.5.3 ramdisk\r\n"
               b"This file is read by a ring-3 ELF program through int 0x80.\r\n"
               b"syscalls: open=4 read=5 close=6 write=1 exit=2 yield=3\r\n")
 
@@ -167,14 +167,7 @@ def main():
     boot = open(os.path.join(BUILD, "boot64.bin"), "rb").read()
     stub = open(os.path.join(BUILD, "stub.bin"), "rb").read()
     kern = open(bin_, "rb").read()
-    inst_path = os.path.join(BUILD, "install.bin")
-    if not os.path.exists(inst_path):
-        # the installer comes from the 32-bit line; assemble it here so the two
-        # builds stay independent (important for a parallel build)
-        inst_src = os.path.join(BASE, "src", "install.asm")
-        if os.path.exists(inst_src) and os.path.exists(NASM):
-            run([NASM, "-f", "bin", inst_src, "-o", inst_path])
-    inst = open(inst_path, "rb").read()
+    inst = open(os.path.join(BUILD, "install.bin"), "rb").read()
 
     if len(stub) > STUB_PAD:
         print("stub too large:", len(stub))

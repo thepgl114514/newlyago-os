@@ -9,7 +9,7 @@
 x86 / x86-64 · 双内核线 · 全部源码开源 · 欢迎社区共建
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-4.4.0-0078d4.svg)](#版本)
+[![Version](https://img.shields.io/badge/version-4.5.3-0078d4.svg)](#版本)
 [![Kernel](https://img.shields.io/badge/kernel-x86--64%20long%20mode-orange.svg)](#技术栈)
 [![AI](https://img.shields.io/badge/AI-assisted-8a2be2.svg)](#关于-ai-参与)
 
@@ -85,6 +85,16 @@ Newlyago OS 是一个**从零开始**的操作系统：
 <img src="screenshots/42-win10-mines.png" width="500">
 
 9×9 棋盘、10 个雷、左键翻开（空白自动扩散）、右键插旗、`R` 重开。
+
+### 媒体播放器
+
+<img src="screenshots/44-player.png" width="720">
+
+支持查看 BMP 图片、按帧播放动画（`anim00.bmp`、`anim01.bmp`…）、
+`space` 播放/暂停、`n`/`p` 切帧、`+`/`-` 调帧率。
+
+> 当前限制：大文件的 HTTP 传输会中断（内核 TCP 没有重传与窗口协商），
+> 详见"已知限制"。
 
 ### 记事本
 
@@ -304,10 +314,11 @@ python Newlyago-DiskMaker.py verify 1  # 校验 0xAA55
 
 | 模块 | 位置 | 说明 |
 |---|---|---|
-| 桌面 | `kernel64.c` → `ui_draw` | 任务栏、开始菜单、图标、四个应用 |
+| 桌面 | `kernel64.c` → `ui_draw` | 任务栏、开始菜单、图标、五个应用 |
 | 浏览器 | `ui_fetch` / `html_render` | TCP + HTTP + HTML→文本 + BMP |
 | JavaScript | `js_*` | 词法、表达式、语句、函数调用 |
 | 扫雷 | `ms_*` | 棋盘、布雷、扩散、胜负 |
+| 播放器 | `player_*` / `asset_fetch` | BMP 查看、逐帧动画、HUD |
 | 笔记 | `note_*` | 多行可编辑缓冲 |
 | 网络栈 | `net_*` / `tcp_*` / `dns_*` | ARP/ICMP/UDP/DNS/TCP |
 | 密码学 | `sha256` / `aes_*` / `hmac_sha256` / `bn_*` | 已对公开向量验证 |
@@ -377,6 +388,7 @@ python Newlyago-DiskMaker.py verify 1  # 校验 0xAA55
 | 无可写文件系统 | ramdisk 只读 |
 | 无磁盘/USB 驱动 | 驱动未实现 |
 | 中文是子集字模 | 仅覆盖界面用字（204 字） |
+| TCP 无重传 | 大响应（>1 段）会截断，图片/视频传输不可靠 |
 
 ---
 

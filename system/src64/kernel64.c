@@ -435,6 +435,8 @@ static const struct tr_pair tr_tab[] = {
     { "Run ring-3 program", "\xe8\xbf\x90\xe8\xa1\x8c\xe7\x94\xa8\xe6\x88\xb7\xe7\xa8\x8b\xe5\xba\x8f" },
     { "About Newlyago", "\xe5\x85\xb3\xe4\xba\x8e" },
     { "Restart", "\xe9\x87\x8d\xe5\x90\xaf" },
+    { "Player", "\xe6\x92\xad\xe6\x94\xbe\xe5\x99\xa8" },
+    { "Media Player", "\xe5\xaa\x92\xe4\xbd\x93\xe6\x92\xad\xe6\x94\xbe\xe5\x99\xa8" },
     { "type an address above and press Enter", "\xe5\x9c\xa8\xe4\xb8\x8a\xe6\x96\xb9\xe8\xbe\x93\xe5\x85\xa5\xe5\x9c\xb0\xe5\x9d\x80\xe5\x90\x8e\xe6\x8c\x89\xe5\x9b\x9e\xe8\xbd\xa6" },
     { "10 mines", "10 \xe4\xb8\xaa\xe9\x9b\xb7" },
     { "you win!", "\xe8\x83\x9c\xe5\x88\xa9" },
@@ -2479,7 +2481,8 @@ static u32 browser_img_len;
 #define APP_BROWSER 1
 #define APP_NOTES   2
 #define APP_MINES   3
-#define APP_COUNT   4
+#define APP_PLAYER  4
+#define APP_COUNT   5
 
 static int app_focus;                   /* one of APP_* */
 static char browser_url[72];
@@ -2489,15 +2492,18 @@ static int browser_has_image;
 static const u8 *browser_img;
 static u32 browser_img_len;
 
+static volatile u64 total_ticks;
+
 static int start_open;
 static int menu_sel;
 
-#define MENU_N 8
+#define MENU_N 9
 static const char *menu_items[MENU_N] = {
     "Console",
     "Browser",
     "New Super Notes",
     "Minesweeper",
+    "Media Player",
     "Search documents",
     "Run ring-3 program",
     "About Newlyago",
@@ -2532,10 +2538,11 @@ static const struct tab_def tabs[APP_COUNT] = {
     { "Console", APP_CONSOLE },
     { "Browser", APP_BROWSER },
     { "Notes",   APP_NOTES },
-    { "Mines",   APP_MINES }
+    { "Mines",   APP_MINES },
+    { "Player",  APP_PLAYER }
 };
 
-#define TAB_W 142
+#define TAB_W 124
 #define TAB_X0 62
 
 static int taskbar_button_at(int mx, int my)
@@ -2592,8 +2599,20 @@ static void taskbar_draw(void)
                             RGB565(0, 120, 212));
     }
 
-    /* clock area */
-    fb_puts(fb_w - 232, (u32)(top + 15), "Newlyago 4.3.2", dim, bar);
+    /* clock: derive hh:mm:ss from the PIT tick counter */
+    {
+        u32 secs = (u32)(total_ticks / 100);
+        u32 hh = (secs / 3600) % 24, mm = (secs / 60) % 60, ss = secs % 60;
+        char clk[12];
+        int k2 = 0;
+        clk[k2++] = (char)('0' + hh / 10); clk[k2++] = (char)('0' + hh % 10);
+        clk[k2++] = ':';
+        clk[k2++] = (char)('0' + mm / 10); clk[k2++] = (char)('0' + mm % 10);
+        clk[k2++] = ':';
+        clk[k2++] = (char)('0' + ss / 10); clk[k2++] = (char)('0' + ss % 10);
+        clk[k2] = 0;
+        fb_puts(fb_w - 120, (u32)(top + 15), clk, dim, bar);
+    }
     start_menu_draw();
 }
 
@@ -2636,12 +2655,12 @@ static int menu_item_at(int mx, int my)
 }
 
 /* ------------------------------------------------------------ desktop view */
-static const char *icon_labels[3] = { "Notes", "Shell", "Mines" };
-static const int icon_apps[3] = { APP_NOTES, APP_CONSOLE, APP_MINES };
+static const char *icon_labels[4] = { "Notes", "Shell", "Mines", "Player" };
+static const int icon_apps[4] = { APP_NOTES, APP_CONSOLE, APP_MINES, APP_PLAYER };
 
 static int icon_rect(int i, int *rx, int *ry)
 {
-    int cx = 26 + (i % 3) * 108;
+    int cx = 26 + (i % 4) * 108;
     int cy = 10;
     *rx = cx; *ry = cy;
     return 0;
@@ -2649,7 +2668,7 @@ static int icon_rect(int i, int *rx, int *ry)
 
 static int icon_at(int mx, int my)
 {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         int x, y;
         icon_rect(i, &x, &y);
         if (mx >= x && mx < x + 88 && my >= y && my < y + 92) return icon_apps[i];
@@ -2663,6 +2682,8 @@ static void icon_draw(int i)
     icon_rect(i, &x, &y);
     u16 tile = RGB565(54, 60, 74);
     u16 bg = RGB565(30, 34, 44);
+    if (mouse_x >= x && mouse_x < x + 88 && mouse_y >= y && mouse_y < y + 92)
+        tile = RGB565(72, 82, 102);
     fb_round_fill(x, y, 88, 64, 8, tile);
     if (i == 0) {                        /* notes: page with lines */
         fb_fill((u32)(x + 26), (u32)(y + 12), 36, 40, RGB565(240, 240, 230));
@@ -2671,11 +2692,18 @@ static void icon_draw(int i)
     } else if (i == 1) {                 /* shell: prompt */
         fb_fill((u32)(x + 18), (u32)(y + 14), 52, 36, RGB565(18, 22, 30));
         fb_puts((u32)(x + 22), (u32)(y + 20), ">_", RGB565(120, 220, 150), RGB565(18, 22, 30));
-    } else {                             /* mines: grid */
+    } else if (i == 2) {                 /* mines: grid */
         for (int r = 0; r < 3; r++)
             for (int c = 0; c < 3; c++)
                 fb_fill((u32)(x + 24 + c * 14), (u32)(y + 12 + r * 14), 12, 12,
                         RGB565(200, 70, 70));
+    } else {                             /* player: play triangle */
+        fb_fill((u32)(x + 22), (u32)(y + 14), 44, 36, RGB565(18, 22, 30));
+        for (int row = 0; row < 24; row++) {
+            int w = 24 - row;
+            if (w > 0)
+                fb_fill((u32)(x + 32), (u32)(y + 20 + row), (u32)w, 1, RGB565(120, 220, 150));
+        }
     }
     fb_puts_utf8((u32)(x + 4), (u32)(y + 68), tr(icon_labels[i]),
                  RGB565(236, 240, 248), bg);
@@ -2850,6 +2878,233 @@ static int ms_hit(int mx, int my, int *r, int *c)
     return (*r >= 0 && *r < MS_N && *c >= 0 && *c < MS_N);
 }
 
+/* --------------------------------------------------------- forward decls */
+static u32 parse_ip(const char **pp, int *ok);
+static int str_len(const char *s);
+
+/* ------------------------------------------------------------------ player */
+#define PLAYER_MAX_FRAMES 24
+static char player_url[72];
+static char player_input[72];
+static int player_input_len;
+static char player_base[64];            /* url with the frame number replaced by %d */
+static int player_len;
+static int player_has_url;
+static int player_playing;
+static int player_frame;
+static int player_frames;               /* number of frames discovered */
+static int player_fps;
+static int player_loaded;
+static const u8 *player_img;
+static u32 player_img_len;
+static u32 player_last_tick;
+static const char *player_stage = "idle";
+static int player_stage_val;
+
+/* fetch a URL into http_buf and return the body pointer (binary safe) */
+static const u8 *asset_fetch(const char *url, u32 *out_len)
+{
+    const char *q = url;
+    if (str_pref(q, "http://", 7)) q += 7;
+
+    int ok = 0;
+    u32 ip = parse_ip(&q, &ok);
+    if (!ok) {
+        char host[64];
+        int hn = 0;
+        const char *r = q;
+        while (*r && *r != ':' && *r != '/' && hn < 60) host[hn++] = *r++;
+        host[hn] = 0;
+        q = r;
+        if (!hn) return 0;
+        u32 resolved = 0;
+        if (dns_resolve(host, &resolved) != 0) return 0;
+        ip = resolved;
+    }
+
+    u16 port = 80;
+    if (*q == ':') {
+        q++;
+        int v = 0;
+        while (*q >= '0' && *q <= '9') { v = v * 10 + (*q - '0'); q++; }
+        if (v > 0) port = (u16)v;
+    }
+    const char *path = (*q == '/') ? q : "/";
+
+    player_stage = "connect";
+    int rc = tcp_connect(ip, port);
+    if (rc != 0) { player_stage_val = rc; return 0; }
+
+    char req[192];
+    int n = 0;
+    const char *g = "GET ";
+    while (*g && n < 180) req[n++] = *g++;
+    for (int i = 0; path[i] && n < 180; i++) req[n++] = path[i];
+    const char *tail = " HTTP/1.0\r\nHost: h\r\nConnection: close\r\n\r\n";
+    for (int i = 0; tail[i] && n < 190; i++) req[n++] = tail[i];
+
+    tcp_send(0x18, (const u8 *)req, (u32)n);
+    tcp_sseq += (u32)n;
+
+    for (int i = 0; i < 6000000; i++) {
+        tcp_poll();
+        if (tcp_state == 3) break;
+    }
+    /* keep draining: a FIN can arrive while segments are still queued */
+    {
+        u32 last = http_len;
+        for (int idle = 0; idle < 4000 && http_len < (u32)HTTP_MAX - 1600; ) {
+            tcp_poll();
+            if (http_len == last) idle++;
+            else { idle = 0; last = http_len; }
+        }
+    }
+    player_stage = "http";
+    player_stage_val = (int)http_len;
+    if (http_len < 16) return 0;
+
+    /* locate the body: prefer the CRLFCRLF separator, else the BM signature */
+    u32 body = 0;
+    for (u32 i = 0; i + 3 < http_len; i++) {
+        if (http_buf[i] == '\r' && http_buf[i + 1] == '\n' &&
+            http_buf[i + 2] == '\r' && http_buf[i + 3] == '\n') { body = i + 4; break; }
+    }
+    if (!body) {
+        for (u32 i = 0; i + 1 < http_len; i++)
+            if (http_buf[i] == 'B' && http_buf[i + 1] == 'M') { body = i; break; }
+    }
+    if (!body) { player_stage = "nobody"; return 0; }
+    player_stage = "ok";
+    *out_len = http_len - body;
+    return http_buf + body;
+}
+
+/* build "name%d.bmp" style url for frame n: uses the last digits as the index */
+static void player_frame_url(int n, char *out, int max)
+{
+    if (!player_base[0]) {
+        int k = 0;
+        for (int i = 0; player_url[i] && k < max - 1; i++) out[k++] = player_url[i];
+        out[k] = 0;
+        return;
+    }
+    int k = 0;
+    for (int i = 0; player_base[i] && k < max - 6; i++) out[k++] = player_base[i];
+    if (n >= 10) out[k++] = (char)('0' + (n / 10) % 10);
+    out[k++] = (char)('0' + n % 10);
+    const char *ext = ".bmp";
+    for (int i = 0; ext[i] && k < max - 1; i++) out[k++] = ext[i];
+    out[k] = 0;
+}
+
+static void player_load(int n)
+{
+    char url[72];
+    player_frame_url(n, url, sizeof(url));
+    u32 len = 0;
+    const u8 *body = asset_fetch(url, &len);
+    if (!body) { player_loaded = 0; return; }
+    player_img = body;
+    player_img_len = len;
+    player_frame = n;
+    player_loaded = 1;
+}
+
+static void player_open(const char *url)
+{
+    int k = 0;
+    for (int i = 0; url[i] && k < 71; i++) player_url[k++] = url[i];
+    player_url[k] = 0;
+    player_len = k;
+    player_has_url = 1;
+    player_base[0] = 0;
+
+    /* "xxx.bmp" -> base "xxx" so frames become xxx00.bmp, xxx01.bmp ... */
+    int dot = -1;
+    for (int i = k - 1; i >= 0; i--)
+        if (player_url[i] == '.') { dot = i; break; }
+    if (dot > 0) {
+        int j = 0;
+        for (int i = 0; i < dot && j < 63; i++) player_base[j++] = player_url[i];
+        player_base[j] = 0;
+    }
+
+    player_playing = 0;
+    player_frames = 1;
+    player_fps = 2;
+    player_frame = 0;
+    player_last_tick = total_ticks;
+    player_load(0);
+}
+
+static void player_draw(void)
+{
+    u32 top = 132, bottom = fb_h - TB_H - 10;
+    u16 bg = RGB565(12, 14, 20);
+    u16 fg = RGB565(220, 230, 245);
+    u16 dim = RGB565(140, 150, 170);
+
+    fb_round_fill(12, (int)top, (int)fb_w - 24, (int)(bottom - top), 6, RGB565(40, 46, 58));
+    fb_fill(12, top, fb_w - 24, (u32)(bottom - top), bg);
+
+    /* HUD */
+    char hud[64];
+    int k = 0;
+    const char *a = "frame ";
+    while (*a) hud[k++] = *a++;
+    hud[k++] = (char)('0' + (player_frame / 10) % 10);
+    hud[k++] = (char)('0' + player_frame % 10);
+    const char *b2 = "  fps ";
+    while (*b2) hud[k++] = *b2++;
+    hud[k++] = (char)('0' + player_fps % 10);
+    const char *c2 = player_playing ? "  > playing" : "  || paused";
+    while (*c2) hud[k++] = *c2++;
+    hud[k] = 0;
+    fb_puts(22, top + 8, hud, fg, bg);
+
+    const char *hint = "space play/pause   n/p frame   +/- fps   enter load";
+    fb_puts(fb_w - 24 - (u32)str_len(hint) * CHAR_W, top + 8, hint, dim, bg);
+
+    if (player_input_len > 0) {
+        fb_round_fill(18, (int)top + 34, (int)fb_w - 40, 34, 4, RGB565(26, 30, 40));
+        fb_puts(24, top + 40, player_input, RGB565(255, 255, 255), RGB565(26, 30, 40));
+    }
+
+    if (!player_loaded) {
+        if (!player_has_url) {
+            fb_puts_utf8(24, top + 56, tr("no media - type a url and press Enter"),
+                         dim, bg);
+            fb_puts(24, top + 96, "example: 10.0.2.2:8080/logo.bmp", dim, bg);
+            fb_puts(24, top + 136, "frames: 10.0.2.2:8080/anim.bmp -> anim00.bmp, anim01.bmp ...",
+                    dim, bg);
+        } else {
+            {
+                char msg[64];
+                int k2 = 0;
+                const char *pre = "failed at ";
+                while (*pre) msg[k2++] = *pre++;
+                for (int i = 0; player_stage[i] && k2 < 40; i++) msg[k2++] = player_stage[i];
+                msg[k2++] = ' ';
+                int v = player_stage_val;
+                if (v == 0) msg[k2++] = '0';
+                else {
+                    char nb[12]; int nn = 0;
+                    if (v < 0) { msg[k2++] = '-'; v = -v; }
+                    while (v && nn < 10) { nb[nn++] = (char)('0' + v % 10); v /= 10; }
+                    while (nn--) msg[k2++] = nb[nn];
+                }
+                msg[k2] = 0;
+                fb_puts(24, top + 56, msg, dim, bg);
+            }
+        }
+        return;
+    }
+
+    int area_y = (int)top + 40;
+    int area_h = (int)bottom - area_y - 8;
+    bmp_draw(player_img, player_img_len, 24, area_y, (int)fb_w - 48, area_h);
+}
+
 /* -------------------------------------------------------------- ui drawing */
 static void ui_draw_prompt(void)
 {
@@ -2875,7 +3130,12 @@ static void ui_draw(void)
     u32 top = 108;
     u32 bottom = fb_h - TB_H - 6;
 
-    fb_fill(0, 0, fb_w, fb_h, desk);
+    /* vertical gradient wallpaper */
+    for (u32 yy = 0; yy < fb_h; yy += 2) {
+        u32 t = yy * 100 / (fb_h ? fb_h : 1);
+        u16 c = RGB565((u8)(18 + t / 6), (u8)(24 + t / 5), (u8)(40 + t / 3));
+        fb_fill(0, yy, fb_w, 2, c);
+    }
 
     if (app_focus == APP_CONSOLE) {
         fb_round_fill(12, (int)top, (int)fb_w - 24, (int)(bottom - top), 6, RGB565(40, 46, 58));
@@ -2890,7 +3150,7 @@ static void ui_draw(void)
         fb_puts(22 + 7 * CHAR_W, (u32)py, ui_line, RGB565(255, 255, 255), bg);
         fb_fill(22 + (7 + (u32)ui_len) * CHAR_W, (u32)py + 4, 3, CHAR_H - 8,
                 RGB565(255, 255, 255));
-        for (int i = 0; i < 3; i++) icon_draw(i);
+        for (int i = 0; i < 4; i++) icon_draw(i);
         taskbar_draw();
         return;
     }
@@ -2905,7 +3165,30 @@ static void ui_draw(void)
         fb_fill(22 + (4 + (u32)browser_len) * CHAR_W, (u32)top + 16, 3, CHAR_H - 8,
                 RGB565(255, 255, 255));
 
-        int y = (int)top + 52;
+        /* status line: http status + payload size */
+        if (browser_has_page || browser_has_image) {
+            char st[48];
+            int k3 = 0;
+            const char *pre = "HTTP ";
+            while (*pre) st[k3++] = *pre++;
+            st[k3++] = (char)('0' + (http_status / 100) % 10);
+            st[k3++] = (char)('0' + (http_status / 10) % 10);
+            st[k3++] = (char)('0' + http_status % 10);
+            const char *mid = "   body ";
+            while (*mid) st[k3++] = *mid++;
+            u32 v = http_len;
+            char num[12];
+            int nn = 0;
+            if (!v) num[nn++] = '0';
+            while (v && nn < 11) { num[nn++] = (char)('0' + v % 10); v /= 10; }
+            while (nn-- && k3 < 44) st[k3++] = num[nn];
+            const char *post = " B";
+            while (*post && k3 < 46) st[k3++] = *post++;
+            st[k3] = 0;
+            fb_puts(22, top + 46, st, RGB565(120, 190, 140), bg);
+        }
+
+        int y = (int)top + 76;
         if (browser_has_image) {
             if (!bmp_draw(browser_img, browser_img_len, 24, y, (int)fb_w - 48, (int)bottom - y - 10))
                 fb_puts(24, (u32)y, "unsupported image format (BMP 24/32-bit only)",
@@ -2918,7 +3201,7 @@ static void ui_draw(void)
                          RGB565(160, 175, 200), bg);
             fb_puts_utf8(24, (u32)(y + CHAR_H * 2), tr("try 10.0.2.2:8080/test.html"),
                          RGB565(120, 140, 170), bg);
-            for (int i = 0; i < 3; i++) icon_draw(i);
+            for (int i = 0; i < 4; i++) icon_draw(i);
             taskbar_draw();
             return;
         }
@@ -2946,14 +3229,21 @@ static void ui_draw(void)
         }
         fb_fill(24 + (u32)note_col * CHAR_W, (u32)(top + 48 + note_row * 24),
                 2, CHAR_H - 8, RGB565(30, 34, 44));
-        for (int i = 0; i < 3; i++) icon_draw(i);
+        for (int i = 0; i < 4; i++) icon_draw(i);
+        taskbar_draw();
+        return;
+    }
+
+    if (app_focus == APP_PLAYER) {
+        player_draw();
+        for (int i = 0; i < 4; i++) icon_draw(i);
         taskbar_draw();
         return;
     }
 
     /* minesweeper */
     ms_draw();
-    for (int i = 0; i < 3; i++) icon_draw(i);
+    for (int i = 0; i < 4; i++) icon_draw(i);
     taskbar_draw();
 }
 
@@ -3526,7 +3816,7 @@ static void menu_activate(int idx)
         break;
     case 6:
         app_focus = 0;
-        ui_add("Newlyago OS 4.4.0 (x86-64, long mode)");
+        ui_add("Newlyago OS 4.5.3 (x86-64, long mode)");
         ui_add("kernel: paging, ring3, 100 Hz preemptive scheduling");
         ui_add("apps: console, browser, notes, minesweeper");
         ui_add("net: RTL8139, ARP, ICMP, TCP, HTTP, DNS");
@@ -3542,9 +3832,9 @@ static void menu_activate(int idx)
 static void ui_shell(void)
 {
     ui_reset();
-    ui_add("Newlyago 4.4.0 - desktop");
-    ui_add("bottom bar: Start | Console Browser Notes Mines");
-    ui_add("desktop icons: Notes, Shell, Mines  (click to open)");
+    ui_add("Newlyago 4.5.3 - desktop");
+    ui_add("bottom bar: Start | Console Browser Notes Mines Player");
+    ui_add("desktop icons: Notes, Shell, Mines, Player  (click to open)");
     ui_add("console: manual | clear | run | <address> | <words>");
     browser_len = 0;
     browser_url[0] = 0;
@@ -3553,6 +3843,17 @@ static void ui_shell(void)
 
     int last_btn = 0;
     for (;;) {
+        /* advance the player when it is running */
+        if (app_focus == APP_PLAYER && player_playing) {
+            u32 span = (u32)(100 / (player_fps > 0 ? player_fps : 1));
+            if ((u32)(total_ticks - player_last_tick) >= span) {
+                player_last_tick = total_ticks;
+                int nxt = player_frame + 1;
+                if (nxt >= 8) nxt = 0;
+                player_load(nxt);
+                ui_draw();
+            }
+        }
         mouse_poll();
         int btn = mouse_btn;
         int press = btn & ~last_btn;
@@ -3643,6 +3944,28 @@ static void ui_shell(void)
             ui_draw();
         } else if (app_focus == APP_MINES) {
             if (c == 'r' || c == 'R' || c == 'n') { ms_reset(); ui_draw(); }
+        } else if (app_focus == APP_PLAYER) {
+            if (c == ' ') { player_playing = !player_playing; ui_draw(); }
+            else if (c == 'n') { player_load(player_frame + 1); ui_draw(); }
+            else if (c == 'p') { if (player_frame > 0) player_load(player_frame - 1); ui_draw(); }
+            else if (c == '+' || c == '=') { if (player_fps < 30) player_fps++; ui_draw(); }
+            else if (c == '-') { if (player_fps > 1) player_fps--; ui_draw(); }
+            else if (c == '\n' || c == '\r') {
+                player_len = 0;
+                for (int i = 0; i < player_input_len && i < 71; i++)
+                    player_url[i] = player_input[i];
+                player_url[player_len = player_input_len] = 0;
+                if (player_len > 0) player_open(player_url);
+                player_input_len = 0;
+                ui_draw();
+            } else if (c == 8) {
+                if (player_input_len > 0) player_input[--player_input_len] = 0;
+                ui_draw();
+            } else if (c >= 32 && c <= 126 && player_input_len < 68) {
+                player_input[player_input_len++] = (char)c;
+                player_input[player_input_len] = 0;
+                ui_draw();
+            }
         } else {
             if (c == '\n' || c == '\r') {
                 browser_url[browser_len] = 0;
@@ -4075,7 +4398,7 @@ __attribute__((section(".text.kmain"))) void kmain(void)
 
     kputs("\n");
     kputs("==============================================\n");
-    kputs("  Newlyago OS 4.4.0 (x86-64, long mode)\n");
+    kputs("  Newlyago OS 4.5.3 (x86-64, long mode)\n");
     kputs("  64-bit kernel rewrite - M6 mouse + keyboard + userland\n");
     kputs("==============================================\n");
 
