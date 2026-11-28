@@ -22,7 +22,7 @@ ZIG = os.path.join(BASE, "tools", "zig", "zig.exe")
 
 KERNEL_SECTORS = 400
 STUB_PAD = 0x1000
-VERSION = "4.5.3"
+VERSION = "4.5.5"
 
 
 def run(cmd):
@@ -77,7 +77,7 @@ def build_ramdisk(tc):
 
     data = open(elf, "rb").read()
     elf_bytes = data
-    readme = (b"Newlyago 4.5.3 ramdisk\r\n"
+    readme = (b"Newlyago 4.5.5 ramdisk\r\n"
               b"This file is read by a ring-3 ELF program through int 0x80.\r\n"
               b"syscalls: open=4 read=5 close=6 write=1 exit=2 yield=3\r\n")
 
